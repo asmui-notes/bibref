@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BibTeX Reference Converter</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 15px; line-height: 1.6; color: #1a1a1a; background: #f5f5f0; min-height: 100vh; }
+  .app { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem; }
+  h1 { font-size: 22px; font-weight: 600; margin-bottom: 4px; color: #1a1a1a; }
+  .subtitle { font-size: 14px; color: #666; margin-bottom: 1.5rem; }
+  .card { background: #fff; border: 0.5px solid #ddd; border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; }
+  label { font-size: 13px; font-weight: 500; color: #555; display: block; margin-bottom: 6px; }
+  select, textarea { width: 100%; font-family: inherit; font-size: 14px; padding: 8px 10px; border: 0.5px solid #ccc; border-radius: 8px; background: #fafafa; color: #1a1a1a; outline: none; transition: border-color 0.15s; }
+  select:focus, textarea:focus { border-color: #888; background: #fff; }
+  textarea { resize: vertical; min-height: 180px; font-family: 'Courier New', monospace; font-size: 13px; line-height: 1.5; }
+  .row { display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; }
+  .row .field { flex: 1; min-width: 160px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 18px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; border: 0.5px solid #bbb; background: #fff; color: #333; transition: background 0.12s, border-color 0.12s; }
+  .btn:hover { background: #f0f0ec; border-color: #999; }
+  .btn.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .btn.primary:hover { background: #1d4ed8; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .upload-zone { border: 1.5px dashed #ccc; border-radius: 10px; padding: 1.5rem; text-align: center; cursor: pointer; color: #888; font-size: 14px; transition: border-color 0.2s, background 0.2s; }
+  .upload-zone:hover, .upload-zone.drag { border-color: #2563eb; background: #eff6ff; color: #2563eb; }
+  .upload-zone input { display: none; }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 1rem; }
+  .stat { background: #f5f5f0; border-radius: 8px; padding: 6px 14px; font-size: 13px; color: #555; }
+  .stat strong { color: #1a1a1a; font-weight: 600; }
+  .output-area { background: #fafafa; border: 0.5px solid #ddd; border-radius: 10px; padding: 1.25rem; font-size: 14px; line-height: 1.8; min-height: 80px; white-space: pre-wrap; word-break: break-word; max-height: 520px; overflow-y: auto; }
+  .ref-item { padding: 10px 0; border-bottom: 0.5px solid #ebebeb; }
+  .ref-item:last-child { border-bottom: none; }
+  .ref-num { font-size: 12px; color: #999; margin-bottom: 4px; }
+  .ref-text { color: #1a1a1a; }
+  .error { color: #c0392b; background: #fdf3f2; border: 0.5px solid #f1c0b9; border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-bottom: 8px; }
+  .warn { color: #7c5e00; background: #fffbeb; border: 0.5px solid #f0d980; border-radius: 8px; padding: 6px 12px; font-size: 12px; margin-top: 8px; }
+  .vcard { background: #fff; border: 0.5px solid #ddd; border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; }
+  .vcard.has-error { border-color: #f1c0b9; }
+  .vcard.has-warn  { border-color: #f0d980; }
+  .vcard.clean     { border-color: #a8d5b5; }
+  .v-summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .v-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 20px; }
+  .v-badge.err  { background: #fdf3f2; color: #c0392b; border: 0.5px solid #f1c0b9; }
+  .v-badge.wrn  { background: #fffbeb; color: #7c5e00; border: 0.5px solid #f0d980; }
+  .v-badge.inf  { background: #eff6ff; color: #1e40af; border: 0.5px solid #bfdbfe; }
+  .v-badge.ok   { background: #f0fdf4; color: #166534; border: 0.5px solid #a8d5b5; }
+  .v-entry { border: 0.5px solid #ebebeb; border-radius: 8px; margin-bottom: 6px; overflow: hidden; }
+  .v-entry-hdr { display: flex; align-items: center; gap: 8px; padding: 7px 12px; cursor: pointer; background: #fafafa; font-size: 13px; user-select: none; }
+  .v-entry-hdr:hover { background: #f0f0ec; }
+  .v-entry-hdr .key { font-weight: 600; color: #1a1a1a; }
+  .v-entry-hdr .type { font-size: 11px; color: #999; }
+  .v-entry-hdr .chevron { margin-left: auto; color: #aaa; transition: transform 0.2s; }
+  .v-entry-hdr.open .chevron { transform: rotate(180deg); }
+  .v-entry-body { display: none; padding: 8px 12px 10px; border-top: 0.5px solid #ebebeb; }
+  .v-entry-body.open { display: block; }
+  .v-issue { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; font-size: 13px; }
+  .v-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
+  .v-dot.err { background: #e74c3c; }
+  .v-dot.wrn { background: #f0ad00; }
+  .v-dot.inf { background: #3b82f6; }
+  .v-issue-text.err { color: #c0392b; }
+  .v-issue-text.wrn { color: #7c5e00; }
+  .v-issue-text.inf { color: #1e40af; }
+  .ref-item.has-err { border-left: 3px solid #e74c3c; padding-left: 10px; }
+  .ref-item.has-wrn { border-left: 3px solid #f0ad00; padding-left: 10px; }
+  .fbtn { padding:4px 10px; border-radius:6px; font-size:12px; cursor:pointer; border:0.5px solid #ccc; background:#fff; color:#555; white-space:nowrap; }
+  .fbtn.active { background:#1a1a1a; color:#fff; border-color:#1a1a1a; }
+  .fbtn.fbtn-err.active { background:#c0392b; border-color:#c0392b; }
+  .fbtn.fbtn-wrn.active { background:#b8860b; border-color:#b8860b; }
+  .fbtn.fbtn-inf.active { background:#1e40af; border-color:#1e40af; }
+  .ep { background:#f5f5f0; border:0.5px solid #ddd; border-radius:8px; padding:12px; margin-top:8px; }
+  .ep-hdr { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:10px; padding-bottom:10px; border-bottom:0.5px solid #ddd; flex-wrap:wrap; }
+  .ep-meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .ep-label { font-size:11px; color:#888; white-space:nowrap; margin-bottom:0; }
+  .ep-type { font-size:12px; padding:4px 6px; border:0.5px solid #ccc; border-radius:6px; background:#fff; }
+  .ep-key-input { font-size:12px; padding:4px 8px; border:0.5px solid #ccc; border-radius:6px; background:#fff; width:150px; font-family:monospace; }
+  .ep-fields { display:flex; flex-direction:column; gap:5px; margin-bottom:8px; }
+  .ep-row { display:flex; gap:5px; align-items:center; }
+  .ep-fkey { width:110px; flex-shrink:0; font-size:12px; padding:4px 6px; border:0.5px solid #ccc; border-radius:6px; background:#fff; font-family:monospace; }
+  .ep-fval { flex:1; font-size:12px; padding:4px 6px; border:0.5px solid #ccc; border-radius:6px; background:#fff; font-family:monospace; min-width:0; }
+  .ep-del { padding:3px 7px; border:0.5px solid #f1c0b9; border-radius:6px; background:#fff; cursor:pointer; color:#c0392b; font-size:13px; flex-shrink:0; }
+  .ep-del:hover { background:#fdf3f2; }
+  .ep-add { font-size:12px; padding:4px 10px; border:0.5px solid #ccc; border-radius:6px; background:#fff; cursor:pointer; color:#555; margin-top:2px; }
+  .ep-add:hover { background:#f0f0ec; }
+  .ep-edit-btn { font-size:11px; padding:2px 8px; border:0.5px solid #bbb; border-radius:5px; background:#fff; cursor:pointer; color:#444; margin-left:6px; vertical-align:middle; }
+  .ep-edit-btn:hover { background:#f0f0ec; }
+  .sort-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .sort-row label { margin-bottom: 0; }
+  .search-box { flex: 1; min-width: 120px; padding: 6px 10px; border: 0.5px solid #ccc; border-radius: 8px; font-size: 13px; background: #fafafa; color: #1a1a1a; outline: none; }
+  .search-box:focus { border-color: #888; background: #fff; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; background: #e8eaf0; color: #444; margin-left: 6px; vertical-align: middle; }
+  .section-title { font-size: 13px; font-weight: 600; color: #555; margin-bottom: 10px; letter-spacing: 0.02em; text-transform: uppercase; }
+  #toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: #1a1a1a; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999; }
+  #toast.show { opacity: 1; }
+  .tab-row { display: flex; gap: 4px; margin-bottom: 12px; }
+  .tab { padding: 6px 14px; border-radius: 8px; font-size: 13px; cursor: pointer; border: 0.5px solid transparent; color: #666; background: transparent; }
+  .tab.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .tab:not(.active):hover { background: #f0f0ec; border-color: #ccc; }
+  @media (max-width: 600px) { .row { flex-direction: column; } .btn-row { flex-direction: column; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>BibTeX Reference Converter</h1>
+  <p class="subtitle">Paste or upload a .bib file and convert to APA 7, MLA 9, Chicago 18, IEEE, Harvard AGPS, or Vancouver style.</p>
+
+  <div class="card">
+    <div class="tab-row">
+      <button class="tab active" onclick="switchTab('paste')">Paste BibTeX</button>
+      <button class="tab" onclick="switchTab('upload')">Upload .bib file</button>
+    </div>
+
+    <div id="tab-paste">
+      <label for="bibInput">BibTeX input <span style="font-weight:400;color:#999;font-size:12px;">— editable directly; use Save .bib to export changes</span></label>
+      <textarea id="bibInput" placeholder="@article{smith2020,&#10;  author = {Smith, John and Doe, Jane},&#10;  title  = {A Study on Climate Change},&#10;  journal = {Nature Climate Change},&#10;  year   = {2020},&#10;  volume = {10},&#10;  pages  = {123--135},&#10;  doi    = {10.1038/nclimate1234}&#10;}"></textarea>
+    </div>
+
+    <div id="tab-upload" style="display:none;">
+      <div class="upload-zone" id="dropZone">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom:8px;display:block;margin-left:auto;margin-right:auto;"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <p style="margin-bottom:10px;">Drag and drop a .bib file here, or click the button below</p>
+        <input type="file" id="fileInput" accept=".bib,.txt" onchange="handleFile(event)" style="display:block;margin:0 auto;font-size:13px;cursor:pointer;">
+        <p id="fileName" style="font-size:12px;margin-top:8px;color:#2563eb;"></p>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:14px;">
+      <div class="field">
+        <label for="styleSelect">Citation style</label>
+        <select id="styleSelect">
+          <option value="apa7">APA 7th Edition</option>
+          <option value="mla9">MLA 9th Edition</option>
+          <option value="chicago18">Chicago 18th (Notes-Bibliography)</option>
+          <option value="ieee">IEEE</option>
+          <option value="harvard">Harvard AGPS</option>
+          <option value="vancouver">Vancouver</option>
+          <option value="turabian">Turabian 9th</option>
+          <option value="ama">AMA (American Medical Association)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sortSelect">Sort by</label>
+        <select id="sortSelect">
+          <option value="key">Citation key</option>
+          <option value="author">First author</option>
+          <option value="year">Year</option>
+          <option value="title">Title</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sort-row">
+      <label for="searchBox" style="white-space:nowrap;">Filter:</label>
+      <input type="text" id="searchBox" class="search-box" placeholder="Author, title, year…" oninput="renderOutput()">
+    </div>
+
+    <div class="btn-row">
+      <button class="btn primary" onclick="convert()">Convert</button>
+      <button class="btn" onclick="downloadBib()">Save .bib</button>
+      <button class="btn" onclick="copyAll()">Copy all</button>
+      <button class="btn" onclick="downloadTxt()">Download .txt</button>
+      <button class="btn" onclick="downloadDocx()">Download Word</button>
+      <button class="btn" onclick="clearAll()">Clear</button>
+    </div>
+  </div>
+
+  <div id="validationCard" style="display:none;"></div>
+
+  <div class="card" id="outputCard" style="display:none;">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <div class="section-title">References <span class="badge" id="countBadge">0</span></div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;">
+        <button class="fbtn active" id="fb-all" onclick="setFilter('all')">All</button>
+        <button class="fbtn fbtn-err" id="fb-err" onclick="setFilter('err')">&#9679; Errors</button>
+        <button class="fbtn fbtn-wrn" id="fb-wrn" onclick="setFilter('wrn')">&#9679; Warnings</button>
+        <button class="fbtn fbtn-inf" id="fb-inf" onclick="setFilter('inf')">&#9679; Notes</button>
+      </div>
+    </div>
+    <div class="stats" id="statsRow"></div>
+    <div id="errorsBox"></div>
+    <div class="output-area" id="outputArea"></div>
+    <div id="warnBox"></div>
+  </div>
+</div>
+<div id="toast">Copied!</div>
+
+<script>
+let parsedEntries = [];
+let lastConverted = [];
+let validationMap = {};
+let activeFilter = 'all';
+let editingKey = null;
+
+const ENTRY_TYPES = ['article','book','inbook','incollection','inproceedings','conference','phdthesis','mastersthesis','techreport','misc','online','unpublished','manual','proceedings','booklet'];
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function escId(s) { return String(s).replace(/[^a-zA-Z0-9_-]/g,'_'); }
+
+function setFilter(level) {
+  activeFilter = level;
+  ['all','err','wrn','inf'].forEach(l => {
+    const b = document.getElementById('fb-' + l);
+    if (b) b.classList.toggle('active', l === level);
+  });
+  renderOutput();
+}
+
+function jumpAndEdit(key) {
+  editingKey = key;
+  activeFilter = 'all';
+  ['all','err','wrn','inf'].forEach(l => {
+    const b = document.getElementById('fb-' + l);
+    if (b) b.classList.toggle('active', l === 'all');
+  });
+  document.getElementById('outputCard').style.display = '';
+  renderOutput();
+  setTimeout(() => {
+    const el = document.getElementById('ri-' + escId(key));
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 80);
+}
+
+function openEdit(key) {
+  editingKey = (editingKey === key) ? null : key;
+  renderOutput();
+  if (editingKey) {
+    setTimeout(() => {
+      const el = document.getElementById('ri-' + escId(key));
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 50);
+  }
+}
+
+function cancelEdit() { editingKey = null; renderOutput(); }
+
+function saveEdit(key) {
+  const eid = escId(key);
+  const panel = document.getElementById('ep-' + eid);
+  if (!panel) return;
+  const idx = parsedEntries.findIndex(e => e.key === key);
+  if (idx === -1) return;
+
+  const newType = document.getElementById('ep-type-' + eid).value;
+  const newKey = (document.getElementById('ep-keyinput-' + eid).value || '').trim() || key;
+  const rows = panel.querySelectorAll('.ep-row');
+  const newFields = {};
+  rows.forEach(row => {
+    const k = (row.querySelector('.ep-fkey').value || '').trim().toLowerCase();
+    const v = (row.querySelector('.ep-fval').value || '').trim();
+    if (k) newFields[k] = v;
+  });
+
+  parsedEntries[idx].type = newType;
+  parsedEntries[idx].key = newKey;
+  parsedEntries[idx].fields = newFields;
+  editingKey = null;
+  validationMap = validateEntries(parsedEntries);
+  renderValidation(parsedEntries, validationMap);
+  updateTextarea();
+  renderOutput();
+  showToast('Entry saved');
+}
+
+function addEditField(key) {
+  const container = document.getElementById('ep-fields-' + escId(key));
+  if (!container) return;
+  const row = document.createElement('div');
+  row.className = 'ep-row';
+  row.innerHTML = '<input class="ep-fkey" placeholder="field"><input class="ep-fval" placeholder="value"><button class="ep-del" onclick="this.closest(\'.ep-row\').remove()">&#10005;</button>';
+  container.appendChild(row);
+  row.querySelector('.ep-fkey').focus();
+}
+
+function buildEditPanel(entry) {
+  const typeOpts = ENTRY_TYPES.map(t =>
+    `<option value="${t}"${entry.type === t ? ' selected' : ''}>${t}</option>`).join('');
+  const fieldRows = Object.entries(entry.fields).map(([k, v]) =>
+    `<div class="ep-row"><input class="ep-fkey" value="${escHtml(k)}"><input class="ep-fval" value="${escHtml(v)}"><button class="ep-del" onclick="this.closest('.ep-row').remove()">&#10005;</button></div>`
+  ).join('');
+  const eid = escId(entry.key);
+  return `<div class="ep" id="ep-${eid}">
+    <div class="ep-hdr">
+      <div class="ep-meta">
+        <span class="ep-label">Type</span>
+        <select class="ep-type" id="ep-type-${eid}">${typeOpts}</select>
+        <span class="ep-label">Key</span>
+        <input class="ep-key-input" id="ep-keyinput-${eid}" value="${escHtml(entry.key)}">
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button class="btn" onclick="saveEdit('${escHtml(entry.key)}')" style="font-size:12px;padding:5px 12px;background:#2563eb;color:#fff;border-color:#2563eb;">Save</button>
+        <button class="btn" onclick="cancelEdit()" style="font-size:12px;padding:5px 12px;">Cancel</button>
+      </div>
+    </div>
+    <div class="ep-fields" id="ep-fields-${eid}">${fieldRows}</div>
+    <button class="ep-add" onclick="addEditField('${escHtml(entry.key)}')">+ Add field</button>
+  </div>`;
+}
+
+function updateTextarea() {
+  const bib = parsedEntries.map(e => {
+    const fields = Object.entries(e.fields).map(([k, v]) => `  ${k} = {${v}}`).join(',\n');
+    return `@${e.type}{${e.key},\n${fields}\n}`;
+  }).join('\n\n');
+  document.getElementById('bibInput').value = bib;
+}
+
+function switchTab(tab) {
+  document.getElementById('tab-paste').style.display = tab === 'paste' ? '' : 'none';
+  document.getElementById('tab-upload').style.display = tab === 'upload' ? '' : 'none';
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i === 0) === (tab === 'paste')));
+}
+
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file) loadFile(file);
+});
+
+function handleFile(e) { if (e.target.files[0]) loadFile(e.target.files[0]); }
+function loadFile(file) {
+  document.getElementById('fileName').textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = e => { document.getElementById('bibInput').value = e.target.result; switchTab('paste'); convert(); };
+  reader.readAsText(file);
+}
+
+function parseBib(raw) {
+  const entries = [];
+  const re = /@(\w+)\s*\{\s*([^,]+)\s*,([^@]*)/g;
+  let m;
+  while ((m = re.exec(raw)) !== null) {
+    const type = m[1].toLowerCase();
+    const key = m[2].trim();
+    const body = m[3];
+    const fields = {};
+    const fre = /(\w+)\s*=\s*(?:\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}|"([^"]*)")/g;
+    let fm;
+    while ((fm = fre.exec(body)) !== null) {
+      const k = fm[1].toLowerCase();
+      const v = (fm[2] !== undefined ? fm[2] : fm[3]).replace(/\s+/g, ' ').trim();
+      fields[k] = cleanLatex(v);
+    }
+    entries.push({ type, key, fields });
+  }
+  return entries;
+}
+
+function cleanLatex(s) {
+  const accentMap = {
+    "'": { 'a':'á','e':'é','i':'í','o':'ó','u':'ú','y':'ý','A':'Á','E':'É','I':'Í','O':'Ó','U':'Ú','Y':'Ý','c':'ć','C':'Ć','n':'ń','N':'Ń','s':'ś','S':'Ś','z':'ź','Z':'Ź' },
+    '`': { 'a':'à','e':'è','i':'ì','o':'ò','u':'ù','A':'À','E':'È','I':'Ì','O':'Ò','U':'Ù' },
+    '"': { 'a':'ä','e':'ë','i':'ï','o':'ö','u':'ü','y':'ÿ','A':'Ä','E':'Ë','I':'Ï','O':'Ö','U':'Ü','Y':'Ÿ' },
+    '^': { 'a':'â','e':'ê','i':'î','o':'ô','u':'û','A':'Â','E':'Ê','I':'Î','O':'Ô','U':'Û' },
+    '~': { 'a':'ã','n':'ñ','o':'õ','A':'Ã','N':'Ñ','O':'Õ' },
+    'v': { 'c':'č','C':'Č','s':'š','S':'Š','z':'ž','Z':'Ž','r':'ř','R':'Ř','e':'ě','E':'Ě','d':'ď','D':'Ď','n':'ň','N':'Ň','t':'ť','T':'Ť' },
+    'c': { 'c':'ç','C':'Ç','s':'ş','S':'Ş','t':'ţ','T':'Ţ' },
+    'u': { 'a':'ă','A':'Ă','g':'ğ','G':'Ğ' },
+    'k': { 'a':'ą','A':'Ą','e':'ę','E':'Ę' },
+    'l': { '':'ł' },
+    'o': { '':'ø','O':'Ø' },
+    'aa':{ '':'å' }, 'AA':{ '':'Å' },
+    'ae':{ '':'æ' }, 'AE':{ '':'Æ' },
+    'oe':{ '':'œ' }, 'OE':{ '':'Œ' },
+    'ss':{ '':'ß' },
+    '=': { 'a':'ā','A':'Ā','e':'ē','E':'Ē','i':'ī','I':'Ī','o':'ō','O':'Ō','u':'ū','U':'Ū' },
+    '.': { 'a':'ȧ','z':'ż','Z':'Ż' },
+    'H': { 'o':'ő','O':'Ő','u':'ű','U':'Ű' },
+  };
+
+  function resolveAccent(cmd, arg) {
+    const map = accentMap[cmd];
+    if (!map) return arg;
+    return map[arg] || map[''] || arg;
+  }
+
+  function stripBraces(str) {
+    let prev = '';
+    while (prev !== str) {
+      prev = str;
+      str = str
+        .replace(/\\(ss|aa|AA|ae|AE|oe|OE)/g, (_, cmd) => resolveAccent(cmd, ''))
+        .replace(/\\([vckuH=.`'\"^~])[ ]?([A-Za-z])/g, (_, cmd, ch) => resolveAccent(cmd, ch))
+        .replace(/\\([vckuH=.`'\"^~])\{([A-Za-z]?)\}/g, (_, cmd, ch) => resolveAccent(cmd, ch))
+        .replace(/\\([a-zA-Z]+)\{([^{}]*)\}/g, '$2')
+        .replace(/\\([a-zA-Z]+)/g, '')
+        .replace(/\{([^{}]*)\}/g, '$1');
+    }
+    return str;
+  }
+
+  return stripBraces(s)
+    .replace(/\\&/g, '&').replace(/\\%/g, '%').replace(/\\\$/g, '$')
+    .replace(/---/g, '—').replace(/--/g, '–')
+    .replace(/``/g, '"').replace(/''/g, '"')
+    .replace(/[{}]/g, '')
+    .replace(/\s+/g, ' ').trim();
+}
+
+function parseAuthors(raw) {
+  if (!raw) return [];
+  return raw.split(/\s+and\s+/i).map(a => {
+    a = a.trim();
+    if (a.includes(',')) {
+      const [last, ...rest] = a.split(',');
+      return { last: last.trim(), first: rest.join(',').trim() };
+    }
+    const parts = a.split(' ');
+    const last = parts.pop();
+    return { last, first: parts.join(' ') };
+  });
+}
+
+function initials(first) {
+  return first.split(/[\s-]+/).filter(Boolean).map(p => p[0].toUpperCase() + '.').join(' ');
+}
+
+function formatAPA7(e) {
+  const f = e.fields;
+  const authors = parseAuthors(f.author || f.editor);
+  const isEditor = !f.author && f.editor;
+  const year = f.year || 'n.d.';
+  const doi = f.doi ? `https://doi.org/${f.doi}` : (f.url || '');
+  const doiStr = doi ? ` ${doi}` : '';
+
+  let authStr = '';
+  if (authors.length === 0) authStr = (f.organization || 'Anonymous') + '.';
+  else if (authors.length <= 20) {
+    authStr = authors.map((a, i) => {
+      const part = `${a.last}, ${initials(a.first)}`;
+      if (i === authors.length - 1 && authors.length > 1) return `& ${part}`;
+      return part;
+    }).join(', ') + (isEditor ? ` (Ed${authors.length > 1 ? 's' : ''}.),` : '');
+  } else {
+    authStr = authors.slice(0, 19).map(a => `${a.last}, ${initials(a.first)}`).join(', ') + ', … ' + `${authors[authors.length-1].last}, ${initials(authors[authors.length-1].first)}.`;
+  }
+  if (!authStr.endsWith('.') && !authStr.endsWith(',')) authStr += '.';
+
+  const t = e.type;
+  if (t === 'article') {
+    const vol = f.volume ? `, ${f.volume}` : '';
+    const num = f.number ? `(${f.number})` : '';
+    const pg = f.pages ? `, ${f.pages.replace('--', '–')}` : '';
+    return `${authStr} (${year}). ${f.title || 'Untitled'}. <em>${f.journal || f.journaltitle || ''}</em>${vol}${num}${pg}.${doiStr}`;
+  }
+  if (t === 'book' || t === 'monograph') {
+    const ed = f.edition ? ` (${f.edition} ed.).` : '.';
+    const pub = f.publisher ? ` ${f.publisher}.` : '';
+    return `${authStr} (${year}). <em>${f.title || 'Untitled'}</em>${ed}${pub}${doiStr}`;
+  }
+  if (t === 'incollection' || t === 'inbook') {
+    const eds = parseAuthors(f.editor);
+    const edStr = eds.length ? ` In ${eds.map(a => `${initials(a.first)} ${a.last}`).join(', ')} (Ed${eds.length > 1 ? 's' : ''}.), ` : ' In ';
+    const pg = f.pages ? ` (pp. ${f.pages.replace('--', '–')}).` : '.';
+    const pub = f.publisher ? ` ${f.publisher}.` : '';
+    return `${authStr} (${year}). ${f.title || 'Untitled'}.${edStr}<em>${f.booktitle || ''}</em>${pg}${pub}${doiStr}`;
+  }
+  if (t === 'inproceedings' || t === 'conference') {
+    const pg = f.pages ? ` (pp. ${f.pages.replace('--', '–')}).` : '.';
+    return `${authStr} (${year}). ${f.title || 'Untitled'}. In <em>${f.booktitle || f.series || ''}</em>${pg}${doiStr}`;
+  }
+  if (t === 'phdthesis' || t === 'mastersthesis') {
+    const degree = t === 'phdthesis' ? 'Doctoral dissertation' : "Master's thesis";
+    const inst = f.school || f.institution || '';
+    return `${authStr} (${year}). <em>${f.title || 'Untitled'}</em> [${degree}, ${inst}].${doiStr}`;
+  }
+  if (t === 'techreport') {
+    const inst = f.institution || '';
+    return `${authStr} (${year}). <em>${f.title || 'Untitled'}</em> (Report No. ${f.number || 'n/a'}). ${inst}.${doiStr}`;
+  }
+  if (t === 'misc' || t === 'online' || t === 'webpage') {
+    const site = f.howpublished || f.organization || '';
+    const acc = f.urldate ? ` Retrieved ${f.urldate}, from` : '';
+    return `${authStr} (${year}). <em>${f.title || 'Untitled'}</em>. ${site}.${acc}${doiStr}`;
+  }
+  return `${authStr} (${year}). <em>${f.title || 'Untitled'}</em>. ${f.publisher || f.journal || ''}.${doiStr}`;
+}
+
+function formatMLA9(e) {
+  const f = e.fields;
+  const authors = parseAuthors(f.author);
+  const year = f.year || '';
+  const doi = f.doi ? `https://doi.org/${f.doi}` : (f.url || '');
+  const doiStr = doi ? ` ${doi}.` : '';
+
+  let authStr = '';
+  if (authors.length === 0) authStr = '';
+  else if (authors.length === 1) authStr = `${authors[0].last}, ${authors[0].first}.`;
+  else if (authors.length === 2) authStr = `${authors[0].last}, ${authors[0].first}, and ${authors[1].first} ${authors[1].last}.`;
+  else authStr = `${authors[0].last}, ${authors[0].first}, et al.`;
+
+  const t = e.type;
+  const title = f.title || 'Untitled';
+  if (t === 'article') {
+    const vol = f.volume ? `vol. ${f.volume}` : '';
+    const num = f.number ? `, no. ${f.number}` : '';
+    const pg = f.pages ? `, pp. ${f.pages.replace('--', '–')}` : '';
+    const container = f.journal || f.journaltitle || '';
+    return `${authStr} "${title}." <em>${container}</em>, ${vol}${num}${pg ? pg : ''}, ${year}.${doiStr}`;
+  }
+  if (t === 'book') {
+    const pub = f.publisher || '';
+    return `${authStr} <em>${title}</em>. ${pub}, ${year}.`;
+  }
+  if (t === 'incollection' || t === 'inbook') {
+    const eds = parseAuthors(f.editor);
+    const edStr = eds.length ? `, edited by ${eds.map(a => `${a.first} ${a.last}`).join(' and ')}` : '';
+    const pg = f.pages ? `, pp. ${f.pages.replace('--', '–')}` : '';
+    const pub = f.publisher || '';
+    return `${authStr} "${title}." <em>${f.booktitle || ''}</em>${edStr}${pg}. ${pub}, ${year}.`;
+  }
+  if (t === 'inproceedings' || t === 'conference') {
+    const pg = f.pages ? `, pp. ${f.pages.replace('--', '–')}` : '';
+    return `${authStr} "${title}." <em>${f.booktitle || ''}</em>${pg}, ${year}.`;
+  }
+  if (t === 'phdthesis' || t === 'mastersthesis') {
+    const degree = t === 'phdthesis' ? 'PhD dissertation' : "MA thesis";
+    return `${authStr} <em>${title}</em>. ${degree}, ${f.school || ''}, ${year}.`;
+  }
+  if (t === 'misc' || t === 'online') {
+    const acc = f.urldate ? ` Accessed ${f.urldate}.` : '';
+    return `${authStr} "${title}." ${f.howpublished || ''}, ${year}.${acc}${doiStr}`;
+  }
+  return `${authStr} <em>${title}</em>. ${f.publisher || ''}, ${year}.${doiStr}`;
+}
+
+function formatChicago18(e) {
+  const f = e.fields;
+  const authors = parseAuthors(f.author || f.editor);
+  const isEditor = !f.author && f.editor;
+  const year = f.year || 'n.d.';
+  const doi = f.doi ? ` https://doi.org/${f.doi}.` : (f.url ? ` ${f.url}.` : '');
+
+  let authStr = '';
+  if (authors.length === 0) authStr = f.organization || 'Anonymous';
+  else if (authors.length === 1) authStr = `${authors[0].last}, ${authors[0].first}${isEditor ? ', ed.' : ''}`;
+  else if (authors.length <= 3) {
+    authStr = authors.map((a, i) => {
+      if (i === 0) return `${a.last}, ${a.first}`;
+      if (i === authors.length - 1) return `and ${a.first} ${a.last}`;
+      return `${a.first} ${a.last}`;
+    }).join(', ') + (isEditor ? ', eds.' : '');
+  } else {
+    authStr = `${authors[0].last}, ${authors[0].first}, et al.`;
+  }
+
+  const title = f.title || 'Untitled';
+  const t = e.type;
+  if (t === 'article') {
+    const vol = f.volume ? `${f.volume}` : '';
+    const num = f.number ? `, no. ${f.number}` : '';
+    const pg = f.pages ? `: ${f.pages.replace('--', '–')}` : '';
+    return `${authStr}. "${title}." <em>${f.journal || f.journaltitle || ''}</em> ${vol}${num} (${year})${pg}.${doi}`;
+  }
+  if (t === 'book') {
+    const pub = [f.address, f.publisher].filter(Boolean).join(': ');
+    return `${authStr}. <em>${title}</em>. ${pub}, ${year}.`;
+  }
+  if (t === 'incollection' || t === 'inbook') {
+    const eds = parseAuthors(f.editor);
+    const edStr = eds.length ? `edited by ${eds.map(a => `${a.first} ${a.last}`).join(', ')}, ` : '';
+    const pg = f.pages ? `${f.pages.replace('--', '–')}` : '';
+    const pub = [f.address, f.publisher].filter(Boolean).join(': ');
+    return `${authStr}. "${title}." In <em>${f.booktitle || ''}</em>, ${edStr}${pg ? pg + '. ' : ''}${pub}, ${year}.`;
+  }
+  if (t === 'inproceedings' || t === 'conference') {
+    const pg = f.pages ? `, ${f.pages.replace('--', '–')}` : '';
+    return `${authStr}. "${title}." In <em>${f.booktitle || ''}</em>${pg}. ${year}.`;
+  }
+  if (t === 'phdthesis' || t === 'mastersthesis') {
+    const degree = t === 'phdthesis' ? 'PhD diss.' : "MA thesis";
+    return `${authStr}. "${title}." ${degree}, ${f.school || ''}, ${year}.`;
+  }
+  if (t === 'misc' || t === 'online') {
+    return `${authStr}. "${title}." ${f.howpublished || ''}. ${year}.${doi}`;
+  }
+  return `${authStr}. <em>${title}</em>. ${f.publisher || ''}, ${year}.${doi}`;
+}
+
+function formatIEEE(e, idx) {
+  const f = e.fields;
+  const authors = parseAuthors(f.author);
+  const doi = f.doi ? ` doi: ${f.doi}.` : (f.url ? ` [Online]. Available: ${f.url}` : '');
+
+  const authStr = authors.length === 0 ? 'Anonymous' :
+    authors.length > 3 ? `${initials(authors[0].first)} ${authors[0].last} <em>et al.</em>` :
+    authors.map(a => `${initials(a.first)} ${a.last}`).join(', ');
+
+  const title = f.title || 'Untitled';
+  const year = f.year || 'n.d.';
+  const t = e.type;
+  let body = '';
+  if (t === 'article') {
+    const vol = f.volume ? `, vol. ${f.volume}` : '';
+    const num = f.number ? `, no. ${f.number}` : '';
+    const pg = f.pages ? `, pp. ${f.pages.replace('--', '–')}` : '';
+    body = `"${title}," <em>${f.journal || f.journaltitle || ''}</em>${vol}${num}${pg}, ${year}.`;
+  } else if (t === 'book') {
+    const ed = f.edition ? `, ${f.edition} ed.` : '';
+    body = `<em>${title}</em>${ed}. ${f.address ? f.address + ': ' : ''}${f.publisher || ''}, ${year}.`;
+  } else if (t === 'inproceedings' || t === 'conference') {
+    const pg = f.pages ? `, pp. ${f.pages.replace('--', '–')}` : '';
+    body = `"${title}," in <em>${f.booktitle || ''}</em>${pg}, ${year}.`;
+  } else if (t === 'incollection' || t === 'inbook') {
+    const pg = f.pages ? `, pp. ${f.pages.replace('--', '–')}` : '';
+    body = `"${title}," in <em>${f.booktitle || ''}</em>${pg}. ${f.publisher || ''}, ${year}.`;
+  } else if (t === 'phdthesis' || t === 'mastersthesis') {
+    body = `"${title}," ${t === 'phdthesis' ? 'Ph.D. dissertation' : "M.S. thesis"}, ${f.school || ''}, ${year}.`;
+  } else if (t === 'techreport') {
+    body = `"${title}," ${f.institution || ''}, Tech. Rep.${f.number ? ' ' + f.number : ''}, ${year}.`;
+  } else {
+    body = `"${title}," ${f.howpublished || f.publisher || ''}, ${year}.`;
+  }
+  return `[${idx}] ${authStr}, ${body}${doi}`;
+}
+
+function formatHarvard(e) {
+  const f = e.fields;
+  const authors = parseAuthors(f.author || f.editor);
+  const isEditor = !f.author && f.editor;
+  const year = f.year || 'n.d.';
+  const doi = f.doi ? ` Available at: https://doi.org/${f.doi}` : (f.url ? ` Available at: ${f.url}` : '');
+  const acc = f.urldate ? ` [Accessed ${f.urldate}].` : (doi ? '.' : '');
+
+  let authStr = '';
+  if (authors.length === 0) authStr = f.organization || 'Anon.';
+  else if (authors.length <= 3) {
+    authStr = authors.map((a, i) => {
+      const p = `${a.last}, ${initials(a.first)}`;
+      if (i < authors.length - 1) return p;
+      return (authors.length > 1 ? 'and ' : '') + p;
+    }).join(', ') + (isEditor ? ' (ed.)' : '');
+  } else {
+    authStr = `${authors[0].last}, ${initials(authors[0].first)} et al.`;
+  }
+
+  const title = f.title || 'Untitled';
+  const t = e.type;
+  if (t === 'article') {
+    const vol = f.volume ? `${f.volume}` : '';
+    const num = f.number ? `(${f.number})` : '';
+    const pg = f.pages ? `, pp. ${f.pages.replace('--', '–')}` : '';
+    return `${authStr} ${year}, '${title}', <em>${f.journal || f.journaltitle || ''}</em>, vol. ${vol}${num}${pg}.${doi}${acc}`;
+  }
+  if (t === 'book') {
+    const ed = f.edition ? `, ${f.edition} edn` : '';
+    const pub = [f.publisher, f.address].filter(Boolean).join(', ');
+    return `${authStr} ${year}, <em>${title}</em>${ed}, ${pub}.`;
+  }
+  if (t === 'incollection' || t === 'inbook') {
+    const eds = parseAuthors(f.editor);
+    const edStr = eds.length ? ` in ${eds.map(a => `${initials(a.first)} ${a.last}`).join(' & ')} (eds.), ` : ' in ';
+    const pg = f.pages ? `, pp. ${f.pages.replace('--', '–')}` : '';
+    const pub = [f.publisher, f.address].filter(Boolean).join(', ');
+    return `${authStr} ${year}, '${title}',${edStr}<em>${f.booktitle || ''}</em>${pg}, ${pub}.`;
+  }
+  if (t === 'inproceedings' || t === 'conference') {
+    const pg = f.pages ? `, pp. ${f.pages.replace('--', '–')}` : '';
+    return `${authStr} ${year}, '${title}', <em>${f.booktitle || ''}</em>${pg}.`;
+  }
+  if (t === 'phdthesis' || t === 'mastersthesis') {
+    const degree = t === 'phdthesis' ? 'PhD thesis' : "Master's thesis";
+    return `${authStr} ${year}, '${title}', ${degree}, ${f.school || ''}.`;
+  }
+  if (t === 'misc' || t === 'online') {
+    return `${authStr} ${year}, '${title}', ${f.howpublished || ''}.${doi}${acc}`;
+  }
+  return `${authStr} ${year}, <em>${title}</em>, ${f.publisher || ''}.`;
+}
+
+function formatVancouver(e, idx) {
+  const f = e.fields;
+  const authors = parseAuthors(f.author);
+  const doi = f.doi ? ` https://doi.org/${f.doi}` : '';
+
+  const authStr = authors.length === 0 ? '' :
+    authors.length > 6 ?
+      authors.slice(0, 6).map(a => `${a.last} ${initials(a.first).replace(/\./g, '').replace(/ /g, '')}`).join(', ') + ', et al.' :
+      authors.map(a => `${a.last} ${initials(a.first).replace(/\./g, '').replace(/ /g, '')}`).join(', ') + '.';
+
+  const year = f.year || '';
+  const title = f.title || 'Untitled';
+  const t = e.type;
+  let body = '';
+  if (t === 'article') {
+    const vol = f.volume || '';
+    const num = f.number ? `(${f.number})` : '';
+    const pg = f.pages ? `:${f.pages.replace('--', '-')}` : '';
+    body = `${title}. ${f.journal || f.journaltitle || ''}. ${year};${vol}${num}${pg}.`;
+  } else if (t === 'book') {
+    const ed = f.edition ? ` ${f.edition} ed.` : '';
+    body = `${title}${ed}. ${f.address ? f.address + ': ' : ''}${f.publisher || ''}; ${year}.`;
+  } else if (t === 'inproceedings' || t === 'conference') {
+    const pg = f.pages ? `:${f.pages.replace('--', '-')}` : '';
+    body = `${title}. In: ${f.booktitle || ''}. ${year}${pg}.`;
+  } else if (t === 'phdthesis' || t === 'mastersthesis') {
+    body = `${title} [${t === 'phdthesis' ? 'dissertation' : 'thesis'}]. ${f.school || ''}; ${year}.`;
+  } else {
+    body = `${title}. ${f.publisher || f.howpublished || ''}; ${year}.`;
+  }
+  return `${idx}. ${authStr} ${body}${doi}`;
+}
+
+function formatTurabian9(e) { return formatChicago18(e); }
+
+function formatAMA(e, idx) {
+  const f = e.fields;
+  const authors = parseAuthors(f.author);
+  const doi = f.doi ? ` doi:${f.doi}` : '';
+  const authStr = authors.length === 0 ? '' :
+    authors.length > 6 ?
+      authors.slice(0, 6).map(a => `${a.last} ${initials(a.first).replace(/\./g, '').replace(/ /g, '')}`).join(', ') + ', et al.' :
+      authors.map(a => `${a.last} ${initials(a.first).replace(/\./g, '').replace(/ /g, '')}`).join(', ') + '.';
+  const title = f.title || 'Untitled';
+  const year = f.year || '';
+  const t = e.type;
+  let body = '';
+  if (t === 'article') {
+    const vol = f.volume || '';
+    const num = f.number ? `(${f.number})` : '';
+    const pg = f.pages ? `:${f.pages.replace('--', '-')}` : '';
+    body = `${title}. <em>${f.journal || f.journaltitle || ''}</em>. ${year};${vol}${num}${pg}.`;
+  } else if (t === 'book') {
+    body = `<em>${title}</em>. ${f.publisher || ''}; ${year}.`;
+  } else {
+    body = `<em>${title}</em>. ${f.publisher || f.howpublished || ''}; ${year}.`;
+  }
+  return `${idx}. ${authStr} ${body}${doi}`;
+}
+
+const KNOWN_TYPES = new Set(['article','book','inbook','incollection','inproceedings','conference','phdthesis','mastersthesis','techreport','misc','online','webpage','unpublished','manual','proceedings','booklet','monograph']);
+
+const REQUIRED_FIELDS = {
+  article:       { errors: ['author','title','journal','year'],              warnings: ['volume','pages'] },
+  book:          { errors: ['title','year','publisher'],                     warnings: [] },
+  inbook:        { errors: ['title','booktitle','year'],                     warnings: ['pages','publisher'] },
+  incollection:  { errors: ['author','title','booktitle','year'],            warnings: ['pages','publisher'] },
+  inproceedings: { errors: ['author','title','booktitle','year'],            warnings: ['pages'] },
+  conference:    { errors: ['author','title','booktitle','year'],            warnings: ['pages'] },
+  phdthesis:     { errors: ['author','title','school','year'],               warnings: [] },
+  mastersthesis: { errors: ['author','title','school','year'],               warnings: [] },
+  techreport:    { errors: ['author','title','institution','year'],          warnings: ['number'] },
+  misc:          { errors: ['title'],                                        warnings: ['author','year'] },
+  online:        { errors: ['title'],                                        warnings: ['author','year'] },
+  webpage:       { errors: ['title'],                                        warnings: ['author','year','url'] },
+  unpublished:   { errors: ['author','title','note'],                        warnings: ['year'] },
+  manual:        { errors: ['title'],                                        warnings: ['author','year','organization'] },
+  proceedings:   { errors: ['title','year'],                                 warnings: ['editor','publisher'] },
+  booklet:       { errors: ['title'],                                        warnings: ['author','year'] },
+  monograph:     { errors: ['title','year','publisher'],                     warnings: ['author'] },
+};
+
+function validateEntries(entries) {
+  const results = {};
+  const seenKeys = {};
+
+  entries.forEach(e => {
+    const issues = [];
+    const f = e.fields;
+    const t = e.type;
+
+    if (seenKeys[e.key]) {
+      issues.push({ level: 'err', msg: `Duplicate citation key — also used by another entry.` });
+    }
+    seenKeys[e.key] = true;
+
+    if (!KNOWN_TYPES.has(t)) {
+      issues.push({ level: 'err', msg: `Unknown entry type "@${t}" — will use generic fallback format.` });
+    }
+
+    const rules = REQUIRED_FIELDS[t] || { errors: ['author','title','year'], warnings: [] };
+
+    rules.errors.forEach(field => {
+      if (field === 'author' && (f.author || f.editor)) return;
+      if (field === 'journal' && (f.journal || f.journaltitle)) return;
+      if (!f[field]) issues.push({ level: 'err', msg: `Missing required field: <strong>${field}</strong>.` });
+    });
+
+    rules.warnings.forEach(field => {
+      if (!f[field]) issues.push({ level: 'wrn', msg: `Missing recommended field: <strong>${field}</strong>.` });
+    });
+
+    if (!f.author && !f.editor && !['misc','online','webpage','booklet','proceedings'].includes(t)) {
+      if (!issues.find(i => i.msg.includes('author')))
+        issues.push({ level: 'err', msg: `Missing required field: <strong>author</strong> (or editor).` });
+    }
+
+    const yr = f.year;
+    if (yr) {
+      if (!/^\d{4}$/.test(yr.trim())) issues.push({ level: 'err', msg: `Year <strong>"${yr}"</strong> is not a valid 4-digit number.` });
+      else if (parseInt(yr) < 1000 || parseInt(yr) > 2099) issues.push({ level: 'wrn', msg: `Year <strong>${yr}</strong> is outside the expected range 1000–2099.` });
+    }
+
+    if (f.pages) {
+      const pg = f.pages.trim();
+      if (/^\d+\s*-\s*\d+$/.test(pg) && !pg.includes('--'))
+        issues.push({ level: 'inf', msg: `Pages use a single hyphen <strong>"${pg}"</strong> — BibTeX convention is double hyphen <strong>"${pg.replace('-','--')}"</strong>.` });
+      if (!/\d/.test(pg))
+        issues.push({ level: 'wrn', msg: `Pages field <strong>"${pg}"</strong> does not contain any numbers.` });
+    }
+
+    if (f.doi) {
+      const doi = f.doi.trim();
+      if (doi.startsWith('http')) issues.push({ level: 'inf', msg: `DOI field contains a full URL — store only the DOI identifier (e.g. <strong>10.xxxx/…</strong>), not the full link.` });
+      else if (!/^10\.\d{4,}/.test(doi)) issues.push({ level: 'wrn', msg: `DOI <strong>"${doi}"</strong> does not start with <strong>10.</strong> — may be malformed.` });
+    }
+
+    if (f.url && !f.urldate) {
+      issues.push({ level: 'inf', msg: `URL present but no <strong>urldate</strong> (access date) — required by APA 7 and Harvard for online sources.` });
+    }
+
+    if (f.author) {
+      const rawAuthors = f.author.split(/\s+and\s+/i);
+      rawAuthors.forEach(a => {
+        a = a.trim();
+        if (a && !a.includes(',') && a.split(' ').length > 1 && !/^\{/.test(a)) {
+          issues.push({ level: 'inf', msg: `Author <strong>"${a}"</strong> is not in "Last, First" format — may cause incorrect name inversion.` });
+        }
+      });
+    }
+
+    if (f.volume && f.number && !f.volume.trim()) {
+      issues.push({ level: 'wrn', msg: `Issue number present but volume is empty.` });
+    }
+
+    if (t === 'article' && !f.doi && !f.url) {
+      issues.push({ level: 'inf', msg: `No DOI or URL — recommended for verifiability in journal submissions.` });
+    }
+
+    results[e.key] = issues;
+  });
+
+  return results;
+}
+
+function renderValidation(entries, vmap) {
+  const vc = document.getElementById('validationCard');
+  if (!entries.length) { vc.style.display = 'none'; return; }
+
+  let totalErr = 0, totalWrn = 0, totalInf = 0;
+  entries.forEach(e => {
+    const iss = vmap[e.key] || [];
+    iss.forEach(i => { if (i.level==='err') totalErr++; else if (i.level==='wrn') totalWrn++; else totalInf++; });
+  });
+
+  const allClean = totalErr === 0 && totalWrn === 0 && totalInf === 0;
+  const cardClass = totalErr > 0 ? 'has-error' : totalWrn > 0 ? 'has-warn' : 'clean';
+
+  let html = `<div class="vcard ${cardClass}">`;
+  html += `<div class="section-title" style="margin-bottom:10px;">Validation report</div>`;
+  html += `<div class="v-summary">`;
+  if (allClean) {
+    html += `<span class="v-badge ok">&#10003; All ${entries.length} entries passed</span>`;
+  } else {
+    if (totalErr) html += `<span class="v-badge err">&#9679; ${totalErr} error${totalErr>1?'s':''}</span>`;
+    if (totalWrn) html += `<span class="v-badge wrn">&#9679; ${totalWrn} warning${totalWrn>1?'s':''}</span>`;
+    if (totalInf) html += `<span class="v-badge inf">&#9679; ${totalInf} note${totalInf>1?'s':''}</span>`;
+    html += `<span style="font-size:12px;color:#888;margin-left:4px;">${entries.length} entries checked</span>`;
+  }
+  html += `</div>`;
+
+  if (!allClean) {
+    entries.forEach(e => {
+      const iss = vmap[e.key] || [];
+      if (!iss.length) return;
+      const hasE = iss.some(i=>i.level==='err');
+      const hasW = iss.some(i=>i.level==='wrn');
+      const dotCls = hasE ? 'err' : hasW ? 'wrn' : 'inf';
+      html += `<div class="v-entry">`;
+      html += `<div class="v-entry-hdr" onclick="toggleVEntry(this)">
+        <span class="v-dot ${dotCls}" style="margin-top:0;width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0;"></span>
+        <span class="key">${escHtml(e.key)}</span>
+        <span class="type">@${e.type}</span>
+        <span style="font-size:12px;color:#aaa;">${iss.length} issue${iss.length>1?'s':''}</span>
+        <button class="ep-edit-btn" onclick="event.stopPropagation();jumpAndEdit('${escHtml(e.key)}')">Edit &amp; fix</button>
+        <span class="chevron">&#8964;</span>
+      </div>`;
+      html += `<div class="v-entry-body">`;
+      iss.forEach(i => {
+        html += `<div class="v-issue"><span class="v-dot ${i.level}"></span><span class="v-issue-text ${i.level}">${i.msg}</span></div>`;
+      });
+      html += `</div></div>`;
+    });
+  }
+
+  html += `</div>`;
+  vc.innerHTML = html;
+  vc.style.display = '';
+}
+
+function toggleVEntry(hdr) {
+  hdr.classList.toggle('open');
+  hdr.nextElementSibling.classList.toggle('open');
+}
+
+function formatEntry(entry, style, idx) {
+  switch (style) {
+    case 'apa7': return formatAPA7(entry);
+    case 'mla9': return formatMLA9(entry);
+    case 'chicago18': return formatChicago18(entry);
+    case 'ieee': return formatIEEE(entry, idx);
+    case 'harvard': return formatHarvard(entry);
+    case 'vancouver': return formatVancouver(entry, idx);
+    case 'turabian': return formatTurabian9(entry);
+    case 'ama': return formatAMA(entry, idx);
+    default: return formatAPA7(entry);
+  }
+}
+
+function sortEntries(entries, by) {
+  const copy = [...entries];
+  if (by === 'author') {
+    copy.sort((a, b) => {
+      const ga = parseAuthors(a.fields.author || '')[0]?.last || '';
+      const gb = parseAuthors(b.fields.author || '')[0]?.last || '';
+      return ga.localeCompare(gb);
+    });
+  } else if (by === 'year') {
+    copy.sort((a, b) => parseInt(a.fields.year || '0') - parseInt(b.fields.year || '0'));
+  } else if (by === 'title') {
+    copy.sort((a, b) => (a.fields.title || '').localeCompare(b.fields.title || ''));
+  } else {
+    copy.sort((a, b) => a.key.localeCompare(b.key));
+  }
+  return copy;
+}
+
+function convert() {
+  const raw = document.getElementById('bibInput').value.trim();
+  if (!raw) return;
+  parsedEntries = parseBib(raw);
+  validationMap = validateEntries(parsedEntries);
+  renderValidation(parsedEntries, validationMap);
+  renderOutput();
+  document.getElementById('outputCard').style.display = '';
+}
+
+function renderOutput() {
+  const style = document.getElementById('styleSelect').value;
+  const sortBy = document.getElementById('sortSelect').value;
+  const query = document.getElementById('searchBox').value.toLowerCase();
+
+  let entries = sortEntries(parsedEntries, sortBy);
+  if (query) {
+    entries = entries.filter(e => {
+      const hay = [e.key, e.fields.author, e.fields.title, e.fields.year, e.fields.journal].join(' ').toLowerCase();
+      return hay.includes(query);
+    });
+  }
+  if (activeFilter !== 'all') {
+    entries = entries.filter(e => {
+      const iss = validationMap[e.key] || [];
+      return iss.some(i => i.level === activeFilter);
+    });
+  }
+
+  const needsNum = ['ieee', 'vancouver', 'ama'].includes(style);
+  lastConverted = [];
+  const warnings = [];
+
+  const html = entries.map((entry, i) => {
+    const idx = i + 1;
+    let ref = '';
+    try {
+      ref = formatEntry(entry, style, idx);
+    } catch (err) {
+      ref = `<span style="color:#c0392b">[Error formatting: ${err.message}]</span>`;
+    }
+    lastConverted.push(ref.replace(/<[^>]+>/g, ''));
+    const issues = validationMap[entry.key] || [];
+    const hasErr = issues.some(i => i.level === 'err');
+    const hasWrn = !hasErr && issues.some(i => i.level === 'wrn');
+    const cls = hasErr ? 'ref-item has-err' : hasWrn ? 'ref-item has-wrn' : 'ref-item';
+    const tag = hasErr
+      ? `<span style="font-size:11px;color:#c0392b;margin-left:6px;">&#9679; ${issues.filter(i=>i.level==='err').length} error${issues.filter(i=>i.level==='err').length>1?'s':''}</span>`
+      : hasWrn
+      ? `<span style="font-size:11px;color:#7c5e00;margin-left:6px;">&#9679; ${issues.filter(i=>i.level==='wrn').length} warning${issues.filter(i=>i.level==='wrn').length>1?'s':''}</span>`
+      : '';
+    const isEditing = editingKey === entry.key;
+    const editBtnLabel = isEditing ? 'Close' : 'Edit';
+    const editPanel = isEditing ? buildEditPanel(entry) : '';
+    return `<div class="${cls}" id="ri-${escId(entry.key)}">
+      <div class="ref-num">${escHtml(entry.key)} · ${entry.type}${tag}<button class="ep-edit-btn" onclick="openEdit('${escHtml(entry.key)}')">${editBtnLabel}</button></div>
+      <div class="ref-text">${ref}</div>
+      ${editPanel}
+    </div>`;
+  }).join('');
+
+  document.getElementById('outputArea').innerHTML = html || '<span style="color:#999">No entries match your filter.</span>';
+  document.getElementById('countBadge').textContent = entries.length;
+
+  const types = {};
+  parsedEntries.forEach(e => types[e.type] = (types[e.type] || 0) + 1);
+  document.getElementById('statsRow').innerHTML = Object.entries(types).map(([t, c]) =>
+    `<div class="stat"><strong>${c}</strong> ${t}</div>`).join('');
+
+  const warnBox = document.getElementById('warnBox');
+  warnBox.innerHTML = warnings.slice(0, 5).map(w => `<div class="warn">${w}</div>`).join('');
+
+  document.getElementById('errorsBox').innerHTML = '';
+}
+
+document.getElementById('styleSelect').addEventListener('change', renderOutput);
+document.getElementById('sortSelect').addEventListener('change', renderOutput);
+
+function copyAll() {
+  if (!lastConverted.length) { convert(); return; }
+  const text = lastConverted.join('\n\n');
+  navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard!'));
+}
+
+function downloadBib() {
+  const content = document.getElementById('bibInput').value.trim();
+  if (!content) { showToast('Nothing to save — paste or load a .bib file first'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
+  a.download = 'references.bib';
+  a.click();
+  showToast('Saved as references.bib');
+}
+
+function downloadTxt() {
+  if (!lastConverted.length) { convert(); return; }
+  const style = document.getElementById('styleSelect').options[document.getElementById('styleSelect').selectedIndex].text;
+  const text = `References (${style})\n${'='.repeat(40)}\n\n` + lastConverted.join('\n\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = `references-${document.getElementById('styleSelect').value}.txt`;
+  a.click();
+}
+
+function clearAll() {
+  document.getElementById('bibInput').value = '';
+  document.getElementById('searchBox').value = '';
+  document.getElementById('fileName').textContent = '';
+  parsedEntries = [];
+  lastConverted = [];
+  validationMap = {};
+  activeFilter = 'all';
+  editingKey = null;
+  ['all','err','wrn','inf'].forEach(l => {
+    const b = document.getElementById('fb-' + l);
+    if (b) b.classList.toggle('active', l === 'all');
+  });
+  document.getElementById('outputCard').style.display = 'none';
+  document.getElementById('validationCard').style.display = 'none';
+}
+
+const LIST_TITLES = {
+  apa7: 'References', mla9: 'Works Cited', chicago18: 'Bibliography',
+  ieee: 'References', harvard: 'Reference List', vancouver: 'References',
+  turabian: 'Bibliography', ama: 'References'
+};
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`)) { resolve(); return; }
+    const s = document.createElement('script');
+    s.src = src; s.onload = resolve; s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+function htmlToRuns(html, docxLib) {
+  const { TextRun } = docxLib;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  const runs = [];
+  function walk(node, italic) {
+    if (node.nodeType === 3) {
+      if (node.textContent) runs.push(new TextRun({ text: node.textContent, italics: italic, font: 'Times New Roman', size: 24 }));
+    } else if (node.nodeType === 1) {
+      node.childNodes.forEach(c => walk(c, italic || node.tagName === 'EM' || node.tagName === 'I'));
+    }
+  }
+  tmp.childNodes.forEach(c => walk(c, false));
+  return runs.length ? runs : [new TextRun({ text: '', font: 'Times New Roman', size: 24 })];
+}
+
+async function downloadDocx() {
+  if (!parsedEntries.length) { convert(); return; }
+  showToast('Building Word document…');
+  try {
+    await loadScript('https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js');
+  } catch(e) { showToast('Could not load docx library'); return; }
+
+  const D = window.docx;
+  const { Document, Paragraph, TextRun, HeadingLevel, AlignmentType, Packer, LineRuleType, UnderlineType } = D;
+
+  const style = document.getElementById('styleSelect').value;
+  const sortBy = document.getElementById('sortSelect').value;
+  const title = LIST_TITLES[style] || 'References';
+  const isNumbered = ['ieee','vancouver','ama'].includes(style);
+
+  let entries = sortEntries(parsedEntries, sortBy);
+  if (activeFilter !== 'all') {
+    entries = entries.filter(e => (validationMap[e.key]||[]).some(i=>i.level===activeFilter));
+  }
+  const query = document.getElementById('searchBox').value.toLowerCase();
+  if (query) {
+    entries = entries.filter(e => {
+      const hay = [e.key,e.fields.author,e.fields.title,e.fields.year,e.fields.journal].join(' ').toLowerCase();
+      return hay.includes(query);
+    });
+  }
+
+  const children = [
+    new Paragraph({
+      text: title,
+      heading: HeadingLevel.HEADING_1,
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 240 },
+      run: { font: 'Times New Roman', size: 24, bold: true }
+    })
+  ];
+
+  entries.forEach((entry, i) => {
+    const idx = i + 1;
+    let ref = '';
+    try { ref = formatEntry(entry, style, idx); } catch(e) { ref = entry.key; }
+    const runs = htmlToRuns(ref, D);
+    children.push(new Paragraph({
+      children: runs,
+      alignment: AlignmentType.JUSTIFIED,
+      spacing: { line: 480, lineRule: LineRuleType.AUTO, after: 0 },
+      indent: isNumbered ? {} : { left: 720, hanging: 720 }
+    }));
+  });
+
+  const doc = new Document({
+    styles: {
+      default: {
+        document: { run: { font: 'Times New Roman', size: 24 } }
+      },
+      paragraphStyles: [{
+        id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal',
+        run: { font: 'Times New Roman', size: 24, bold: true, color: '000000' },
+        paragraph: { alignment: AlignmentType.CENTER, spacing: { after: 240 } }
+      }]
+    },
+    sections: [{
+      properties: {
+        page: { margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 } }
+      },
+      children
+    }]
+  });
+
+  const blob = await Packer.toBlob(doc);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `references-${style}.docx`;
+  a.click();
+  showToast('Word document downloaded!');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+</script>
+</body>
+</html>
